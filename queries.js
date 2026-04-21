@@ -82,14 +82,80 @@ console.log(`  Updated ${updateResult.affectedRows} person(s) email(s).`);
 
 // ======================================== TASK =============================================================
 // 1- Show persons who are enrolled in more than 2 courses, display their full name and course count
+console.log('\n── TASK 1: Persons with > 2 courses ──');
 
+const [q1] = await pool.query(`
+  SELECT p.fName, p.lName, COUNT(c.idcourse) AS courseCount
+  FROM person p
+  INNER JOIN course c ON c.person_idperson = p.idperson
+  GROUP BY p.idperson
+  HAVING courseCount > 2
+  ORDER BY courseCount DESC
+`);
+
+q1.forEach(r =>
+  console.log(`  ${r.fName} ${r.lName} → ${r.courseCount} courses`)
+);
 // 2- list each distinct country and the number of persons in it, only show countries with more than 2 persons
- 
+ console.log('\n── TASK 2: Countries with > 2 persons ──');
+
+const [q2] = await pool.query(`
+  SELECT country, COUNT(*) AS personCount
+  FROM person
+  GROUP BY country
+  HAVING personCount > 2
+  ORDER BY personCount DESC
+`);
+
+q2.forEach(r =>
+  console.log(`  ${r.country} → ${r.personCount} persons`)
+);
 // 3- Update the email of all persons who have at least one project, set it to their firstName + lastName + '@company.com
+console.log('\n── TASK 3: Update emails for persons with projects ──');
+
+const [q3] = await pool.query(`
+  UPDATE person p
+  SET p.Email = CONCAT(LOWER(p.fName), LOWER(p.lName), '@company.com')
+  WHERE EXISTS (
+    SELECT 1
+    FROM project pr
+    WHERE pr.person_idperson = p.idperson
+  )
+`);
+
+console.log(`  Updated ${q3.affectedRows} email(s).`);
 
 // 4- Delete all courses that belong to persons from a specific country
+console.log('\n── TASK 4: Delete courses for persons from Egypt ──');
+
+const [q4] = await pool.query(`
+  DELETE c FROM course c
+  INNER JOIN person p ON p.idperson = c.person_idperson
+  WHERE p.country = 'Egypt'
+`);
+
+console.log(`  Deleted ${q4.affectedRows} course(s).`);
+
 
 // 5- Show each country and the average number of languages spoken by persons from that country, only show countries where the average is more than 1
+console.log('\n── TASK 5: Avg languages per country (>1) ──');
+
+const [q5] = await pool.query(`
+  SELECT p.country, AVG(langCount) AS avgLanguages
+  FROM (
+    SELECT p.idperson, p.country, COUNT(l.idlanguage) AS langCount
+    FROM person p
+    LEFT JOIN language l ON l.person_idperson = p.idperson
+    GROUP BY p.idperson
+  ) AS sub
+  GROUP BY country
+  HAVING avgLanguages > 1
+  ORDER BY avgLanguages DESC
+`);
+
+q5.forEach(r =>
+  console.log(`  ${r.country} → ${r.avgLanguages.toFixed(2)} avg languages`)
+);
 
 
   await pool.end();
